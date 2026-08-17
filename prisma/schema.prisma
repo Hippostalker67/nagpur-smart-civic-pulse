@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String                  @id @default(uuid())
+  name          String
+  email         String                  @unique
+  passwordHash  String
+  role          String                  @default("CITIZEN") // "CITIZEN" | "ADMIN"
+  phone         String?
+  avatar        String?
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+  complaints    Complaint[]
+  statusHistory ComplaintStatusHistory[]
+  adminNotes    AdminNote[]
+}
+
+model Department {
+  id           String      @id @default(uuid())
+  name         String      @unique
+  code         String      @unique
+  email        String?
+  contactPhone String?
+  icon         String?
+  description  String?
+  active       Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  complaints   Complaint[]
+}
+
+model Complaint {
+  id             String                   @id @default(uuid())
+  trackingNumber String                   @unique
+  title          String
+  description    String
+  category       String                   // "Road & Potholes", "Garbage & Sanitation", etc.
+  urgency        String                   @default("MEDIUM") // "LOW", "MEDIUM", "HIGH", "CRITICAL"
+  severityScore  Int                      @default(50)       // 0 to 100
+  priorityScore  Int                      @default(50)       // 0 to 150
+  status         String                   @default("SUBMITTED") // "SUBMITTED", "AI_ANALYZED", "ASSIGNED", "IN_PROGRESS", "RESOLVED", "REJECTED"
+  latitude       Float?
+  longitude      Float?
+  area           String                   // "Sitabuldi", "Wanadongri", "Medical Square", etc.
+  wardNumber     String?
+  landmark       String?
+  address        String?
+  userId         String
+  user           User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  departmentId   String?
+  department     Department?              @relation(fields: [departmentId], references: [id])
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+  images         ComplaintImage[]
+  aiAnalysis     AIAnalysis?
+  statusHistory  ComplaintStatusHistory[]
+  adminNotes     AdminNote[]
+}
+
+model ComplaintImage {
+  id          String    @id @default(uuid())
+  complaintId String
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  url         String
+  filename    String
+  size        Int?
+  mimeType    String?
+  createdAt   DateTime  @default(now())
+}
+
+model AIAnalysis {
+  id                  String    @id @default(uuid())
+  complaintId         String    @unique
+  complaint           Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  category            String
+  urgency             String
+  severityScore       Int
+  departmentSuggested String
+  reason              String
+  modelUsed           String    @default("lm-studio-local")
+  confidence          Float     @default(0.95)
+  rawResponse         String?
+  createdAt           DateTime  @default(now())
+}
+
+model ComplaintStatusHistory {
+  id              String    @id @default(uuid())
+  complaintId     String
+  complaint       Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  status          String
+  changedByUserId String?
+  changedByUser   User?     @relation(fields: [changedByUserId], references: [id])
+  note            String?
+  createdAt       DateTime  @default(now())
+}
+
+model AdminNote {
+  id          String    @id @default(uuid())
+  complaintId String
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content     String
+  isInternal  Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+}
